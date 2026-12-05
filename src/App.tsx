@@ -429,17 +429,6 @@ const sectionHeaderStyle: React.CSSProperties = {
     marginBottom: '6px'
 };
 
-const sectionHeaderStyle: React.CSSProperties = {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    fontSize: '0.75rem',
-    fontWeight: 'bold',
-    letterSpacing: '0.05em',
-    color: '#a1a1aa',
-    marginBottom: '6px'
-};
-
 const btnSmallStyle: React.CSSProperties = {
     background: '#27272a',
     border: '1px solid #3f3f46',
