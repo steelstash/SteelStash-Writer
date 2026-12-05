@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { World, Book, Scene, SceneStatus } from './types';
+import type { World, Book, Scene, SceneStatus } from './types';
 
 const STORAGE_KEY = 'steelstash_writer_data_v1';
 
