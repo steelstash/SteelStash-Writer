@@ -1,4 +1,3 @@
-import React from 'react';
 import { wikiCategoryColors } from './types';
 import type { Scene, WikiEntry } from './types';
 
