@@ -42,7 +42,7 @@ const initialData: World[] = [
     }
 ];
 
-export default function App() {
+export default function App()
     const [worlds, setWorlds] = useState<World[]>(() => {
         const saved = localStorage.getItem(STORAGE_KEY);
         if (!saved) return initialData;
@@ -186,9 +186,8 @@ export default function App() {
             })
         );
     };
-
-}
-const deleteWikiEntry = (id: string, scope: WikiScope) => {
+    
+    const deleteWikiEntry = (id: string, scope: WikiScope) => {
     if (!activeWorld) return;
     setWorlds(
         worlds.map((w) => {
