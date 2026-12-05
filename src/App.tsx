@@ -41,7 +41,7 @@ const initialData: World[] = [
     }
 ];
 
-export default function App()
+export default function App() {
     const [worlds, setWorlds] = useState<World[]>(() => {
         const saved = localStorage.getItem(STORAGE_KEY);
         if (!saved) return initialData;
@@ -416,6 +416,8 @@ return (
         )}
     </div>
 );
+        }
+
 const sectionHeaderStyle: React.CSSProperties = {
     display: 'flex',
     justifyContent: 'space-between',
@@ -426,6 +428,13 @@ const sectionHeaderStyle: React.CSSProperties = {
     color: '#a1a1aa',
     marginBottom: '6px'
 };
+
+const sectionHeaderStyle: React.CSSProperties = {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    fontSize: '0.75rem',
+    fontWeight: 'bol
 
 const btnSmallStyle: React.CSSProperties = {
     background: '#27272a',
