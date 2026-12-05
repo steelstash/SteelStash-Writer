@@ -1,17 +1,19 @@
 import React, { useState, useEffect } from 'react';
 import { wikiCategoryColors } from './types';
-import type { Book, WikiEntry, WikiCategory, WikiScope } from './types';
+import type { Series, WikiEntry, WikiCategory, WikiScope } from './types';
 
 interface WikiPanelProps {
     worldWiki: WikiEntry[];
+    seriesWiki: WikiEntry[];
     bookWiki: WikiEntry[];
-    books: Book[];
+    allSeries: Series[];
+    hasActiveSeries: boolean;
     hasActiveBook: boolean;
     selectedEntryId: string | null;
     pendingDraft: { name: string; category: WikiCategory } | null;
     onClearPendingDraft: () => void;
     onSelectEntry: (id: string | null) => void;
-    onJumpToScene: (bookId: string, sceneId: string) => void;
+    onJumpToScene: (seriesId: string, bookId: string, sceneId: string) => void;
     onAddEntry: (entry: Omit<WikiEntry, 'id'>) => void;
     onUpdateEntry: (id: string, scope: WikiScope, updates: Partial<WikiEntry>) => void;
     onDeleteEntry: (id: string, scope: WikiScope) => void;
@@ -20,8 +22,10 @@ interface WikiPanelProps {
 
 export function WikiPanel({
     worldWiki,
+    seriesWiki,
     bookWiki,
-    books,
+    allSeries,
+    hasActiveSeries,
     hasActiveBook,
     selectedEntryId,
     pendingDraft,
@@ -56,13 +60,20 @@ export function WikiPanel({
     }, [pendingDraft, onSelectEntry, onClearPendingDraft]);
     const allEntries: WikiEntry[] = [
         ...worldWiki.map((e) => ({ ...e, scope: 'World' as WikiScope })),
+        ...seriesWiki.map((e) => ({ ...e, scope: 'Series' as WikiScope })),
         ...bookWiki.map((e) => ({ ...e, scope: 'Book' as WikiScope }))
     ];
 
     const selectedEntry = allEntries.find((e) => e.id === selectedEntryId);
 
+    // Cascading inheritance: World flows into Series, and World + Series flow into Book
     const filteredEntries = allEntries.filter((entry) => {
-        const matchesScope = filterScope === 'All' || entry.scope === filterScope;
+        const matchesScope =
+            filterScope === 'All' ||
+            filterScope === 'Book' ||
+            (filterScope === 'Series' && (entry.scope === 'World' || entry.scope === 'Series')) ||
+            (filterScope === 'World' && entry.scope === 'World');
+
         const q = searchQuery.toLowerCase();
         return (
             matchesScope &&
@@ -72,29 +83,40 @@ export function WikiPanel({
         );
     });
 
-    // Automatically find every scene in the World where the selected entry appears
     const sceneAppearances = selectedEntry
-        ? books.flatMap((book) =>
-            book.scenes
-                .filter((scene) => {
-                    const text = `${scene.title} ${scene.synopsis} ${scene.content}`.toLowerCase();
-                    const terms = [selectedEntry.name, ...selectedEntry.aliases.split(',')]
-                        .map((t) => t.trim().toLowerCase())
-                        .filter((t) => t.length >= 2);
-                    return terms.some((term) => text.includes(term));
-                })
-                .map((scene) => ({ bookId: book.id, bookTitle: book.title, scene }))
+        ? allSeries.flatMap((series) =>
+            series.books.flatMap((book) =>
+                book.scenes
+                    .filter((scene) => {
+                        const text = `${scene.title} ${scene.synopsis} ${scene.content}`.toLowerCase();
+                        const terms = [selectedEntry.name, ...selectedEntry.aliases.split(',')]
+                            .map((t) => t.trim().toLowerCase())
+                            .filter((t) => t.length >= 2);
+                        return terms.some((term) => text.includes(term));
+                    })
+                    .map((scene) => ({
+                        seriesId: series.id,
+                        seriesTitle: series.title,
+                        bookId: book.id,
+                        bookTitle: book.title,
+                        scene
+                    }))
+            )
         )
         : [];
 
     const handleCreate = (e: React.FormEvent) => {
         e.preventDefault();
         if (!newName.trim()) return;
+        let resolvedScope: WikiScope = newScope;
+        if (resolvedScope === 'Book' && !hasActiveBook) resolvedScope = hasActiveSeries ? 'Series' : 'World';
+        if (resolvedScope === 'Series' && !hasActiveSeries) resolvedScope = 'World';
+
         onAddEntry({
             name: newName.trim(),
             aliases: newAliases.trim(),
             category: newCategory,
-            scope: hasActiveBook ? newScope : 'World',
+            scope: resolvedScope,
             summary: newSummary.trim(),
             details: ''
         });
@@ -103,11 +125,12 @@ export function WikiPanel({
         setNewSummary('');
         setIsCreating(false);
     };
+    const scopeIcon = (scope: WikiScope) => (scope === 'World' ? '🌍' : scope === 'Series' ? '📚' : '📖');
 
     return (
         <aside style={{ width: '320px', maxWidth: '100vw', borderLeft: '1px solid #27272a', backgroundColor: '#121214', display: 'flex', flexDirection: 'column', height: '100vh', overflow: 'hidden' }}>
             <div style={{ padding: '14px 16px', borderBottom: '1px solid #27272a', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <strong style={{ fontSize: '1rem', color: '#a78bfa' }}>📚 Story Wiki</strong>
+                <strong style={{ fontSize: '1rem', color: '#a78bfa' }}>🗂️ Story Wiki</strong>
                 <div style={{ display: 'flex', gap: '6px' }}>
                     <button
                         onClick={() => {
@@ -121,6 +144,7 @@ export function WikiPanel({
                     <button onClick={onClose} style={wikiBtnStyle} title="Close Wiki">✕</button>
                 </div>
             </div>
+
             {isCreating ? (
                 <form onSubmit={handleCreate} style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '10px', overflowY: 'auto' }}>
                     <div style={{ fontSize: '0.85rem', fontWeight: 'bold', color: '#e4e4e7' }}>New Wiki Entry</div>
@@ -133,9 +157,10 @@ export function WikiPanel({
                             <option value="Location">Location</option>
                             <option value="Lore">Lore / Item</option>
                         </select>
-                        <select value={hasActiveBook ? newScope : 'World'} onChange={(e) => setNewScope(e.target.value as WikiScope)} disabled={!hasActiveBook} style={wikiInputStyle}>
-                            <option value="World">🌍 World Level</option>
-                            <option value="Book">📖 Book Level</option>
+                        <select value={newScope} onChange={(e) => setNewScope(e.target.value as WikiScope)} style={wikiInputStyle}>
+                            <option value="World">🌍 World</option>
+                            {hasActiveSeries && <option value="Series">📚 Series</option>}
+                            {hasActiveBook && <option value="Book">📖 Book</option>}
                         </select>
                     </div>
                     <textarea placeholder="Quick one-line summary..." rows={3} value={newSummary} onChange={(e) => setNewSummary(e.target.value)} style={{ ...wikiInputStyle, resize: 'vertical', fontFamily: 'inherit' }} />
@@ -163,10 +188,9 @@ export function WikiPanel({
                             {selectedEntry.category}
                         </span>
                         <span style={{ fontSize: '0.75rem', color: '#a1a1aa' }}>
-                            {selectedEntry.scope === 'World' ? '🌍 World Wiki' : '📖 Book Wiki'}
+                            {scopeIcon(selectedEntry.scope)} {selectedEntry.scope} Wiki
                         </span>
                     </div>
-
                     <input type="text" value={selectedEntry.name} onChange={(e) => onUpdateEntry(selectedEntry.id, selectedEntry.scope, { name: e.target.value })} style={{ ...wikiInputStyle, fontSize: '1.15rem', fontWeight: 'bold' }} />
 
                     <div>
@@ -190,15 +214,15 @@ export function WikiPanel({
                             <div style={{ fontSize: '0.78rem', color: '#71717a' }}>Not mentioned in any scenes yet.</div>
                         ) : (
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                                {sceneAppearances.map(({ bookId, bookTitle, scene }) => (
+                                {sceneAppearances.map(({ seriesId, seriesTitle, bookId, bookTitle, scene }) => (
                                     <button
                                         key={scene.id}
-                                        onClick={() => onJumpToScene(bookId, scene.id)}
+                                        onClick={() => onJumpToScene(seriesId, bookId, scene.id)}
                                         style={{ textAlign: 'left', background: '#18181b', border: '1px solid #27272a', borderRadius: '6px', padding: '6px 8px', color: '#e4e4e7', cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
                                     >
                                         <div>
                                             <div style={{ fontSize: '0.8rem', fontWeight: 'bold' }}>{scene.title}</div>
-                                            <div style={{ fontSize: '0.7rem', color: '#a1a1aa' }}>{bookTitle}</div>
+                                            <div style={{ fontSize: '0.7rem', color: '#a1a1aa' }}>{seriesTitle} › {bookTitle}</div>
                                         </div>
                                         <span style={{ fontSize: '0.75rem', color: '#a78bfa' }}>Jump ↗</span>
                                     </button>
@@ -212,9 +236,9 @@ export function WikiPanel({
                     <div style={{ padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: '8px', borderBottom: '1px solid #27272a' }}>
                         <input type="text" placeholder="Search characters, factions..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} style={wikiInputStyle} />
                         <div style={{ display: 'flex', gap: '4px' }}>
-                            {(['All', 'World', 'Book'] as const).map((tab) => (
-                                <button key={tab} onClick={() => setFilterScope(tab)} style={{ ...wikiBtnStyle, flex: 1, background: filterScope === tab ? '#3f3f46' : '#18181b', fontWeight: filterScope === tab ? 'bold' : 'normal' }}>
-                                    {tab === 'World' ? '🌍 World' : tab === 'Book' ? '📖 Book' : 'All'}
+                            {(['All', 'World', 'Series', 'Book'] as const).map((tab) => (
+                                <button key={tab} onClick={() => setFilterScope(tab)} style={{ ...wikiBtnStyle, flex: 1, padding: '4px 4px', fontSize: '0.75rem', background: filterScope === tab ? '#3f3f46' : '#18181b', fontWeight: filterScope === tab ? 'bold' : 'normal' }}>
+                                    {tab === 'All' ? 'All' : `${scopeIcon(tab)} ${tab}`}
                                 </button>
                             ))}
                         </div>
@@ -228,7 +252,7 @@ export function WikiPanel({
                             >
                                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                                     <strong style={{ fontSize: '0.95rem' }}>{entry.name}</strong>
-                                    <span style={{ fontSize: '0.7rem', color: '#a1a1aa' }}>{entry.scope === 'World' ? '🌍' : '📖'} {entry.category}</span>
+                                    <span style={{ fontSize: '0.7rem', color: '#a1a1aa' }}>{scopeIcon(entry.scope)} {entry.category}</span>
                                 </div>
                                 {entry.summary && <div style={{ fontSize: '0.8rem', color: '#a1a1aa', marginTop: '4px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{entry.summary}</div>}
                             </button>

@@ -2,12 +2,12 @@ export type SceneStatus = 'Idea' | 'Draft' | 'Revised' | 'Final';
 
 export type WikiCategory = 'Character' | 'Faction' | 'Location' | 'Lore';
 
-export type WikiScope = 'World' | 'Book';
+export type WikiScope = 'World' | 'Series' | 'Book';
 
 export interface WikiEntry {
   id: string;
   name: string;
-  aliases: string; // Comma-separated nicknames or titles (e.g. "The Captain, Vane")
+  aliases: string;
   category: WikiCategory;
   scope: WikiScope;
   summary: string;
@@ -29,10 +29,17 @@ export interface Book {
   wiki: WikiEntry[];
 }
 
+export interface Series {
+  id: string;
+  title: string;
+  books: Book[];
+  wiki: WikiEntry[];
+}
+
 export interface World {
   id: string;
   name: string;
-  books: Book[];
+  series: Series[];
   wiki: WikiEntry[];
 }
 
