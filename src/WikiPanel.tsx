@@ -1,0 +1,305 @@
+import React, { useState } from 'react';
+import { wikiCategoryColors } from './types';
+import type { WikiEntry, WikiCategory, WikiScope } from './types';
+
+interface WikiPanelProps {
+    worldWiki: WikiEntry[];
+    bookWiki: WikiEntry[];
+    hasActiveBook: boolean;
+    selectedEntryId: string | null;
+    onSelectEntry: (id: string | null) => void;
+    onAddEntry: (entry: Omit<WikiEntry, 'id'>) => void;
+    onUpdateEntry: (id: string, scope: WikiScope, updates: Partial<WikiEntry>) => void;
+    onDeleteEntry: (id: string, scope: WikiScope) => void;
+    onClose: () => void;
+}
+
+export function WikiPanel({
+    worldWiki,
+    bookWiki,
+    hasActiveBook,
+    selectedEntryId,
+    onSelectEntry,
+    onAddEntry,
+    onUpdateEntry,
+    onDeleteEntry,
+    onClose
+}: WikiPanelProps) {
+    const [filterScope, setFilterScope] = useState<'All' | WikiScope>('All');
+    const [searchQuery, setSearchQuery] = useState('');
+    const [isCreating, setIsCreating] = useState(false);
+
+    const [newName, setNewName] = useState('');
+    const [newAliases, setNewAliases] = useState('');
+    const [newCategory, setNewCategory] = useState<WikiCategory>('Character');
+    const [newScope, setNewScope] = useState<WikiScope>('World');
+    const [newSummary, setNewSummary] = useState('');
+
+    const allEntries: WikiEntry[] = [
+        ...worldWiki.map((e) => ({ ...e, scope: 'World' as WikiScope })),
+        ...bookWiki.map((e) => ({ ...e, scope: 'Book' as WikiScope }))
+    ];
+
+    const selectedEntry = allEntries.find((e) => e.id === selectedEntryId);
+
+    const filteredEntries = allEntries.filter((entry) => {
+        const matchesScope = filterScope === 'All' || entry.scope === filterScope;
+        const q = searchQuery.toLowerCase();
+        const matchesSearch =
+            entry.name.toLowerCase().includes(q) ||
+            entry.aliases.toLowerCase().includes(q) ||
+            entry.category.toLowerCase().includes(q);
+        return matchesScope && matchesSearch;
+    });
+
+    const handleCreate = (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!newName.trim()) return;
+        onAddEntry({
+            name: newName.trim(),
+            aliases: newAliases.trim(),
+            category: newCategory,
+            scope: hasActiveBook ? newScope : 'World',
+            summary: newSummary.trim(),
+            details: ''
+        });
+        setNewName('');
+        setNewAliases('');
+        setNewSummary('');
+        setIsCreating(false);
+    };
+
+    return (
+        <aside style={{ width: '320px', maxWidth: '100vw', borderLeft: '1px solid #27272a', backgroundColor: '#121214', display: 'flex', flexDirection: 'column', height: '100vh', overflow: 'hidden' }}>
+            <div style={{ padding: '14px 16px', borderBottom: '1px solid #27272a', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <strong style={{ fontSize: '1rem', color: '#a78bfa' }}>📚 Story Wiki</strong>
+                <div style={{ display: 'flex', gap: '6px' }}>
+                    <button
+                        onClick={() => {
+                            onSelectEntry(null);
+                            setIsCreating(!isCreating);
+                        }}
+                        style={{ ...wikiBtnStyle, background: '#a78bfa', color: '#121214', fontWeight: 'bold', border: 'none' }}
+                    >
+                        {isCreating ? 'Cancel' : '+ Entry'}
+                    </button>
+                    <button onClick={onClose} style={wikiBtnStyle} title="Close Wiki">✕</button>
+                </div>
+            </div>
+
+            {isCreating ? (
+                <form onSubmit={handleCreate} style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '10px', overflowY: 'auto' }}>
+                    <div style={{ fontSize: '0.85rem', fontWeight: 'bold', color: '#e4e4e7' }}>New Wiki Entry</div>
+
+                    <input
+                        type="text"
+                        placeholder="Name (e.g., Captain Vane)"
+                        value={newName}
+                        onChange={(e) => setNewName(e.target.value)}
+                        required
+                        style={wikiInputStyle}
+                    />
+
+                    <input
+                        type="text"
+                        placeholder="Aliases (comma-separated, optional)"
+                        value={newAliases}
+                        onChange={(e) => setNewAliases(e.target.value)}
+                        style={wikiInputStyle}
+                    />
+
+                    <div style={{ display: 'flex', gap: '8px' }}>
+                        <select value={newCategory} onChange={(e) => setNewCategory(e.target.value as WikiCategory)} style={wikiInputStyle}>
+                            <option value="Character">Character</option>
+                            <option value="Faction">Faction</option>
+                            <option value="Location">Location</option>
+                            <option value="Lore">Lore / Item</option>
+                        </select>
+
+                        <select
+                            value={hasActiveBook ? newScope : 'World'}
+                            onChange={(e) => setNewScope(e.target.value as WikiScope)}
+                            disabled={!hasActiveBook}
+                            style={wikiInputStyle}
+                        >
+                            <option value="World">🌍 World Level</option>
+                            <option value="Book">📖 Book Level</option>
+                        </select>
+                    </div>
+
+                    <textarea
+                        placeholder="Quick one-line summary..."
+                        rows={3}
+                        value={newSummary}
+                        onChange={(e) => setNewSummary(e.target.value)}
+                        style={{ ...wikiInputStyle, resize: 'vertical', fontFamily: 'inherit' }}
+                    />
+
+                    <button type="submit" style={{ ...wikiBtnStyle, background: '#a78bfa', color: '#121214', fontWeight: 'bold', padding: '8px', border: 'none' }}>
+                        Save Wiki Card
+                    </button>
+                </form>
+            ) : selectedEntry ? (
+                <div style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px', overflowY: 'auto', flex: 1 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <button onClick={() => onSelectEntry(null)} style={wikiBtnStyle}>◀ Back to List</button>
+                        <button
+                            onClick={() => {
+                                if (confirm(`Delete "${selectedEntry.name}"?`)) {
+                                    onDeleteEntry(selectedEntry.id, selectedEntry.scope);
+                                    onSelectEntry(null);
+                                }
+                            }}
+                            style={{ ...wikiBtnStyle, color: '#f43f5e' }}
+                        >
+                            Delete
+                        </button>
+                    </div>
+
+                    <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                        <span style={{ fontSize: '0.72rem', padding: '2px 8px', borderRadius: '99px', backgroundColor: wikiCategoryColors[selectedEntry.category], color: '#121214', fontWeight: 'bold' }}>
+                            {selectedEntry.category}
+                        </span>
+                        <span style={{ fontSize: '0.75rem', color: '#a1a1aa' }}>
+                            {selectedEntry.scope === 'World' ? '🌍 World Wiki' : '📖 Book Wiki'}
+                        </span>
+                    </div>
+
+                    <input
+                        type="text"
+                        value={selectedEntry.name}
+                        onChange={(e) => onUpdateEntry(selectedEntry.id, selectedEntry.scope, { name: e.target.value })}
+                        style={{ ...wikiInputStyle, fontSize: '1.15rem', fontWeight: 'bold' }}
+                    />
+
+                    <div>
+                        <label style={wikiLabelStyle}>ALIASES / TRIGGERS</label>
+                        <input
+                            type="text"
+                            value={selectedEntry.aliases}
+                            onChange={(e) => onUpdateEntry(selectedEntry.id, selectedEntry.scope, { aliases: e.target.value })}
+                            placeholder="Comma-separated names..."
+                            style={wikiInputStyle}
+                        />
+                    </div>
+
+                    <div>
+                        <label style={wikiLabelStyle}>QUICK SUMMARY</label>
+                        <textarea
+                            rows={2}
+                            value={selectedEntry.summary}
+                            onChange={(e) => onUpdateEntry(selectedEntry.id, selectedEntry.scope, { summary: e.target.value })}
+                            style={{ ...wikiInputStyle, resize: 'vertical', fontFamily: 'inherit' }}
+                        />
+                    </div>
+
+                    <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+                        <label style={wikiLabelStyle}>DETAILED LORE & NOTES</label>
+                        <textarea
+                            value={selectedEntry.details}
+                            onChange={(e) => onUpdateEntry(selectedEntry.id, selectedEntry.scope, { details: e.target.value })}
+                            placeholder="Backstory, traits, faction ties, subplot notes..."
+                            style={{ ...wikiInputStyle, flex: 1, minHeight: '160px', resize: 'none', lineHeight: '1.5', fontFamily: 'inherit' }}
+                        />
+                    </div>
+                </div>
+            ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', flex: 1, overflow: 'hidden' }}>
+                    <div style={{ padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: '8px', borderBottom: '1px solid #27272a' }}>
+                        <input
+                            type="text"
+                            placeholder="Search characters, factions..."
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                            style={wikiInputStyle}
+                        />
+                        <div style={{ display: 'flex', gap: '4px' }}>
+                            {(['All', 'World', 'Book'] as const).map((tab) => (
+                                <button
+                                    key={tab}
+                                    onClick={() => setFilterScope(tab)}
+                                    style={{
+                                        ...wikiBtnStyle,
+                                        flex: 1,
+                                        background: filterScope === tab ? '#3f3f46' : '#18181b',
+                                        fontWeight: filterScope === tab ? 'bold' : 'normal'
+                                    }}
+                                >
+                                    {tab === 'World' ? '🌍 World' : tab === 'Book' ? '📖 Book' : 'All'}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+
+                    <div style={{ flex: 1, overflowY: 'auto', padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                        {filteredEntries.length === 0 ? (
+                            <p style={{ fontSize: '0.85rem', color: '#71717a', textAlign: 'center', marginTop: '20px' }}>
+                                No wiki entries yet. Tap "+ Entry" to add a character, faction, or location.
+                            </p>
+                        ) : (
+                            filteredEntries.map((entry) => (
+                                <button
+                                    key={entry.id}
+                                    onClick={() => onSelectEntry(entry.id)}
+                                    style={{
+                                        textAlign: 'left',
+                                        background: '#18181b',
+                                        border: '1px solid #27272a',
+                                        borderLeft: `4px solid ${wikiCategoryColors[entry.category]}`,
+                                        borderRadius: '6px',
+                                        padding: '10px 12px',
+                                        cursor: 'pointer',
+                                        color: '#f4f4f5'
+                                    }}
+                                >
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                        <strong style={{ fontSize: '0.95rem' }}>{entry.name}</strong>
+                                        <span style={{ fontSize: '0.7rem', color: '#a1a1aa' }}>
+                                            {entry.scope === 'World' ? '🌍' : '📖'} {entry.category}
+                                        </span>
+                                    </div>
+                                    {entry.summary && (
+                                        <div style={{ fontSize: '0.8rem', color: '#a1a1aa', marginTop: '4px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                            {entry.summary}
+                                        </div>
+                                    )}
+                                </button>
+                            ))
+                        )}
+                    </div>
+                </div>
+            )}
+        </aside>
+    );
+}
+
+const wikiBtnStyle: React.CSSProperties = {
+    background: '#27272a',
+    border: '1px solid #3f3f46',
+    color: '#e4e4e7',
+    borderRadius: '4px',
+    padding: '4px 8px',
+    fontSize: '0.8rem',
+    cursor: 'pointer'
+};
+
+const wikiInputStyle: React.CSSProperties = {
+    width: '100%',
+    boxSizing: 'border-box',
+    background: '#18181b',
+    border: '1px solid #3f3f46',
+    color: '#f4f4f5',
+    borderRadius: '6px',
+    padding: '7px 10px',
+    fontSize: '0.85rem',
+    outline: 'none'
+};
+
+const wikiLabelStyle: React.CSSProperties = {
+    display: 'block',
+    fontSize: '0.7rem',
+    fontWeight: 'bold',
+    color: '#a1a1aa',
+    marginBottom: '4px',
+    letterSpacing: '0.04em'
+};
