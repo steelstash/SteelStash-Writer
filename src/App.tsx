@@ -434,7 +434,11 @@ const sectionHeaderStyle: React.CSSProperties = {
     justifyContent: 'space-between',
     alignItems: 'center',
     fontSize: '0.75rem',
-    fontWeight: 'bol
+    fontWeight: 'bold',
+    letterSpacing: '0.05em',
+    color: '#a1a1aa',
+    marginBottom: '6px'
+};
 
 const btnSmallStyle: React.CSSProperties = {
     background: '#27272a',
