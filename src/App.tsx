@@ -1,5 +1,4 @@
-import { useState, useEffect } from 'react';
-import { CSSProperties } from 'react';
+import React, { useState, useEffect } from 'react';
 import { statusColors } from './types';
 import type { World, Book, Scene, SceneStatus, WikiEntry, WikiScope } from './types';
 import { SceneEditor } from './SceneEditor';
