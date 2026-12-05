@@ -55,12 +55,19 @@ export function SceneEditor({
             .filter((t) => t.length >= 2);
         return terms.some((term) => lowerContent.includes(term));
     });
-    // 2. Capitalized proper-noun phrases not yet in the Wiki
+    // 2. Smart proper-noun detection (ignores single-word sentence starters unless seen mid-sentence)
     const knownTerms = new Set(
         wikiEntries.flatMap((e) =>
             [e.name, ...e.aliases.split(',')].map((t) => t.trim().toLowerCase()).filter(Boolean)
         )
     );
+
+    // Collect words that appear capitalized mid-sentence (not right after . ! ? or line start)
+    const midSentenceWords = new Set<string>();
+    const midMatches = fullText.match(/(?<=[a-z,;:'"”’]\s+)[A-Z][a-z]{2,}\b/g) || [];
+    for (const w of midMatches) {
+        if (!STOP_WORDS.has(w)) midSentenceWords.add(w.toLowerCase());
+    }
 
     const rawMatches = fullText.match(/\b[A-Z][a-z]{2,}(?:\s+[A-Z][a-z]{2,})*\b/g) || [];
     const suggestedNames: string[] = [];
@@ -69,14 +76,20 @@ export function SceneEditor({
     for (const match of rawMatches) {
         const cleaned = match.trim();
         const lower = cleaned.toLowerCase();
+        const isMultiWord = cleaned.includes(' ');
+
         if (STOP_WORDS.has(cleaned) || knownTerms.has(lower) || seenSuggestions.has(lower)) continue;
-        // Skip single words if they are already part of a detected Wiki name
+        // Skip single words that ONLY appeared at the start of sentences
+        if (!isMultiWord && !midSentenceWords.has(lower)) continue;
+
         const isSubPart = Array.from(knownTerms).some((k) => k.includes(lower));
         if (isSubPart) continue;
+
         seenSuggestions.add(lower);
         suggestedNames.push(cleaned);
         if (suggestedNames.length >= 8) break;
     }
+
 
     return (
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', maxWidth: '800px', width: '100%', margin: '0 auto', padding: '24px 20px', gap: '12px', overflowY: 'auto' }}>
